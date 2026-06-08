@@ -637,6 +637,31 @@ def test_file_part_serialization_roundtrip():
     assert deserialized == messages
 
 
+def test_tool_return_binary_content_serialization_roundtrip():
+    # Verify that a BinaryContent in ToolReturnPart.content survives a
+    # dump_python(mode='json') -> validate_python round-trip as a model object
+    # (not silently demoted to a plain dict with a base64 str payload).
+    messages: list[ModelMessage] = [
+        ModelRequest(
+            parts=[
+                ToolReturnPart(
+                    tool_name='image_tool',
+                    content=BinaryContent(data=b'fake', media_type='image/jpeg'),
+                    tool_call_id='call-1',
+                )
+            ]
+        )
+    ]
+    serialized = ModelMessagesTypeAdapter.dump_python(messages, mode='json')
+    deserialized = ModelMessagesTypeAdapter.validate_python(serialized)
+    assert deserialized == messages
+    part = deserialized[0].parts[0]
+    assert isinstance(part, ToolReturnPart)
+    assert isinstance(part.content, BinaryContent)
+    assert part.content.data == b'fake'
+    assert part.content.media_type == 'image/jpeg'
+
+
 def test_model_messages_type_adapter_preserves_run_id():
     messages: list[ModelMessage] = [
         ModelRequest(
